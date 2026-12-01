@@ -9,6 +9,11 @@ const { conectarBanco, criarTabelas } = require('./database');
 
 const app = express();
 
+// Confia no proxy reverso em plataformas como o Render
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // Configuração do EJS e Layouts
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -19,12 +24,16 @@ app.set('layout', 'layout');
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Configuração de Sessão
+// Configuração de Sessão para deploy
 app.use(session({
-  secret: 'dw2-chave-de-aula',
+  secret: process.env.SESSION_SECRET || 'dw2-chave-de-aula',
   resave: false,
   saveUninitialized: false,
-  cookie: { secure: false }
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  },
 }));
 
 app.use(carregarMensagens);
@@ -52,7 +61,8 @@ if (require.main === module) {
         console.log(`Servidor rodando com sucesso em http://localhost:${PORT}`);
       });
     } catch (err) {
-      console.error("Erro fatal ao iniciar a aplicação:", err);
+      console.error('Erro fatal ao iniciar a aplicação:', err);
+      process.exit(1);
     }
   })();
 }
